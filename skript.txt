@@ -1,0 +1,67 @@
+#!/bin/bash
+
+OUTPUT_DIR="$HOME/vuln_scan"
+DATE=$(date +"%Y-%m-%d_%H-%M")
+
+NMAP_OUT="$OUTPUT_DIR/nmap_$DATE.txt"
+SERVICES_OUT="$OUTPUT_DIR/services_$DATE.txt"
+EXPLOITS_OUT="$OUTPUT_DIR/exploits_$DATE.txt"
+
+mkdir -p "$OUTPUT_DIR"
+
+# Get IP of computer and run NMAP
+TARGET_IP=$(ip route get 1 | awk '{print $7;exit}')
+echo "[*] Running Nmap scan on: $TARGET_IP" 
+nmap -sV -Pn -p80,8080 -T5 "$TARGET_IP" -oN "$NMAP_OUT"
+
+echo "[*] Extracting services..."
+
+# Extract open ports + services
+grep "open" "$NMAP_OUT" > "$SERVICES_OUT"
+
+
+# Clean service names
+sed -i 's/\?.*//g' "$SERVICES_OUT"
+sed -i 's/[0-9]*\/tcp //g' "$SERVICES_OUT"
+
+echo "[*] Searching for exploits..."
+echo "==== Exploit Results ($DATE) ====" > "$EXPLOITS_OUT"
+
+while IFS= read -r line; do
+
+    SERVICE=$(echo "$line" | awk '{print $3}')
+
+    VERSION=$(echo "$line" | cut -d' ' -f4-)
+
+    echo "[*] Checking $SERVICE"
+    echo "[*] Version: $VERSION"
+
+    RESULT=$(searchsploit "$SERVICE")
+
+    if [[ "$RESULT" != *"Exploits: No Results"* ]]; then
+        {
+            echo "==== $SERVICE ===="
+            echo "Version: $VERSION"
+            echo
+            echo "$RESULT"
+            echo
+        } >> "$EXPLOITS_OUT"
+
+        echo "[!] Potential exploit found for $SERVICE"
+    fi
+
+done < "$SERVICES_OUT"
+
+echo "[*] Scan complete."
+Collapse
+
+
+
+
+
+
+
+
+
+
+
